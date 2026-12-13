@@ -1,0 +1,1246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>密码会被多久破解 · 密码强度可视化工具</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0f0d;
+    --bg2:#0d1310;
+    --panel:#111814;
+    --panel2:#151e19;
+    --line:#233129;
+    --line2:#2e4036;
+    --ink:#e8f0ea;
+    --muted:#9db3a6;
+    --faint:#6f8678;
+    --green:#4ade80;
+    --lime:#a3e635;
+    --amber:#fbbf24;
+    --orange:#fb923c;
+    --red:#f87171;
+    --red-deep:#ef4444;
+    --teal:#2dd4bf;
+    --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+    background-image:
+      linear-gradient(rgba(74,222,128,.035) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(74,222,128,.035) 1px,transparent 1px);
+    background-size:44px 44px;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    -webkit-font-smoothing:antialiased;
+  }
+  button,input,select{font:inherit}
+  button{cursor:pointer}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 56px}
+
+  /* ---------- header ---------- */
+  header{margin:10px 0 26px}
+  .lab-tag{
+    display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;
+    letter-spacing:.14em;color:var(--green);border:1px solid var(--line2);border-radius:999px;
+    padding:6px 12px;background:rgba(74,222,128,.06);
+  }
+  .lab-tag .dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  h1{font-size:clamp(34px,6vw,58px);line-height:1.12;margin:16px 0 10px;font-weight:800;letter-spacing:-.01em}
+  h1 .hl{color:var(--lime)}
+  .sub{color:var(--muted);font-size:16px;line-height:1.7;margin:0;max-width:680px}
+  .sub b{color:var(--ink)}
+
+  /* ---------- layout ---------- */
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+  .panel{
+    background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid var(--line);border-radius:16px;padding:20px;
+  }
+  .panel-head{
+    display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:12px;
+    letter-spacing:.14em;color:var(--faint);text-transform:uppercase;margin-bottom:16px;
+  }
+  .panel-head::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--green);flex:none}
+  .panel-head .right{margin-left:auto;letter-spacing:0;text-transform:none;font-size:12px}
+  .col-input{grid-column:span 7}
+  .col-gauge{grid-column:span 5}
+  .col-full{grid-column:span 12}
+  .col-find{grid-column:span 7}
+  .col-suggest{grid-column:span 5}
+
+  /* ---------- input ---------- */
+  .warn{
+    display:flex;gap:10px;align-items:flex-start;background:rgba(251,191,36,.07);
+    border:1px solid rgba(251,191,36,.35);border-radius:12px;padding:12px 14px;
+    font-size:14px;line-height:1.6;color:#fde68a;margin-bottom:16px;
+  }
+  .warn svg{flex:none;margin-top:2px}
+  .warn b{color:#fff7d6}
+  label.field-label{display:block;font-size:14px;font-weight:600;margin-bottom:8px}
+  .input-row{display:flex;gap:8px}
+  .input-box{position:relative;flex:1;min-width:0}
+  #pw{
+    width:100%;height:56px;border-radius:12px;border:1.5px solid var(--line2);
+    background:#0a0f0c;color:var(--ink);font-family:var(--mono);font-size:19px;
+    padding:0 16px;letter-spacing:.04em;transition:border-color .2s,box-shadow .2s;
+  }
+  #pw::placeholder{color:var(--faint);font-family:var(--sans);font-size:15px;letter-spacing:0}
+  #pw:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(74,222,128,.15);outline:none}
+  .icon-btn{
+    flex:none;width:52px;height:56px;border-radius:12px;border:1px solid var(--line2);
+    background:var(--panel2);color:var(--muted);display:flex;align-items:center;justify-content:center;
+    transition:color .15s,border-color .15s;
+  }
+  .icon-btn:hover{color:var(--ink);border-color:var(--faint)}
+  .examples{margin-top:16px}
+  .examples p{margin:0 0 9px;font-size:13px;color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    min-height:38px;padding:7px 14px;border-radius:999px;border:1px dashed var(--line2);
+    background:transparent;color:var(--muted);font-family:var(--mono);font-size:13.5px;
+    transition:all .15s;
+  }
+  .chip:hover{border-color:var(--amber);color:var(--amber);border-style:solid}
+  .chip:active{transform:scale(.97)}
+
+  /* character breakdown */
+  .breakdown{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+  .breakdown h3,.stats-title{margin:0 0 10px;font-size:13px;color:var(--muted);font-weight:600}
+  #tiles{display:flex;flex-wrap:wrap;gap:5px;min-height:38px;align-items:center}
+  .tile{
+    min-width:32px;height:38px;padding:0 6px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:16px;font-weight:600;border:1px solid;
+    animation:tileIn .25s both;
+  }
+  @keyframes tileIn{from{opacity:0;transform:translateY(5px) scale(.9)}to{opacity:1;transform:none}}
+  .tile.lower{color:#7dd3fc;border-color:rgba(125,211,252,.4);background:rgba(125,211,252,.08)}
+  .tile.upper{color:#c4b5fd;border-color:rgba(196,181,253,.45);background:rgba(196,181,253,.09)}
+  .tile.digit{color:var(--amber);border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08)}
+  .tile.symbol{color:#f9a8d4;border-color:rgba(249,168,212,.45);background:rgba(249,168,212,.08)}
+  .tile.other{color:var(--teal);border-color:rgba(45,212,191,.45);background:rgba(45,212,191,.08)}
+  .tile.flagged{box-shadow:inset 0 -3px 0 var(--red-deep)}
+  .tiles-empty{color:var(--faint);font-size:14px}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:11px;height:11px;border-radius:3px;border:1px solid}
+  .sw.lower{background:rgba(125,211,252,.25);border-color:#7dd3fc}
+  .sw.upper{background:rgba(196,181,253,.25);border-color:#c4b5fd}
+  .sw.digit{background:rgba(251,191,36,.25);border-color:var(--amber)}
+  .sw.symbol{background:rgba(249,168,212,.25);border-color:#f9a8d4}
+  .sw.flag{background:transparent;border-color:var(--line2);box-shadow:inset 0 -3px 0 var(--red-deep)}
+
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px}
+  .stat{background:#0a0f0c;border:1px solid var(--line);border-radius:12px;padding:12px 12px 10px}
+  .stat .k{font-size:12px;color:var(--faint);margin-bottom:4px}
+  .stat .v{font-family:var(--mono);font-size:23px;font-weight:700;line-height:1.1}
+  .stat .v small{font-size:12px;color:var(--muted);font-weight:500}
+  .stat .note{font-size:11.5px;color:var(--faint);margin-top:3px;line-height:1.45}
+  .types{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+  .type-pill{
+    font-size:12.5px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);
+    color:var(--faint);transition:all .2s;
+  }
+  .type-pill.on{color:var(--green);border-color:rgba(74,222,128,.5);background:rgba(74,222,128,.08);font-weight:600}
+
+  /* ---------- gauge ---------- */
+  .gauge-wrap{text-align:center;padding-top:2px}
+  .gauge-svg{width:min(300px,80vw);height:auto;display:block;margin:0 auto}
+  .gauge-track{fill:none;stroke:#1d2921;stroke-width:15;stroke-linecap:round}
+  .gauge-arc{fill:none;stroke:var(--faint);stroke-width:15;stroke-linecap:round;
+    transition:stroke-dashoffset .65s cubic-bezier(.22,1,.36,1),stroke .35s}
+  .gauge-score{font-family:var(--mono);font-size:52px;font-weight:700;fill:var(--ink)}
+  .gauge-unit{font-family:var(--mono);font-size:13px;fill:var(--faint)}
+  .level{font-size:26px;font-weight:800;margin-top:-6px;transition:color .3s}
+  .verdict{color:var(--muted);font-size:14.5px;line-height:1.65;margin:8px auto 0;max-width:340px;min-height:48px}
+  .guesses{
+    margin-top:14px;background:#0a0f0c;border:1px solid var(--line);border-radius:12px;
+    padding:12px 14px;font-size:13.5px;color:var(--muted);line-height:1.6;text-align:left;
+  }
+  .guesses b{font-family:var(--mono);color:var(--ink);font-size:15px}
+
+  /* ---------- attack scenarios ---------- */
+  .scenarios{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .scenario{
+    background:#0a0f0c;border:1px solid var(--line);border-radius:14px;padding:18px;
+    position:relative;overflow:hidden;
+  }
+  .scenario .s-name{font-weight:700;font-size:16.5px;display:flex;align-items:center;gap:8px}
+  .scenario .s-rate{font-family:var(--mono);font-size:12.5px;color:var(--faint);margin:5px 0 14px;line-height:1.55}
+  .scenario .s-time{font-size:clamp(24px,3.4vw,32px);font-weight:800;line-height:1.15;min-height:38px;transition:color .3s}
+  .scenario .s-sub{font-size:13px;color:var(--muted);margin-top:5px;min-height:20px;line-height:1.55}
+  .bar{height:12px;border-radius:99px;background:#1a241d;margin-top:16px;overflow:hidden;position:relative}
+  .bar-fill{
+    height:100%;width:0%;border-radius:99px;position:relative;
+    transition:width .7s cubic-bezier(.22,1,.36,1),background .35s;
+  }
+  .bar-fill::after{
+    content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(115deg,rgba(255,255,255,.22) 0 8px,transparent 8px 16px);
+    animation:scan 1.1s linear infinite;
+  }
+  @keyframes scan{from{transform:translateX(-22px)}to{transform:translateX(0)}}
+  .bar-labels{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:6px}
+  .axis{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
+  .axis h3{margin:0 0 12px;font-size:13px;color:var(--muted);font-weight:600}
+  .axis-track{position:relative;height:34px;margin:0 8px}
+  .axis-line{position:absolute;left:0;right:0;top:9px;height:2px;background:var(--line2);border-radius:2px}
+  .axis-tick{position:absolute;top:4px;width:2px;height:12px;background:var(--faint);transform:translateX(-1px)}
+  .axis-tick span{
+    position:absolute;top:15px;left:50%;transform:translateX(-50%);white-space:nowrap;
+    font-size:11px;color:var(--faint);
+  }
+  .axis-dot{
+    position:absolute;top:9px;width:15px;height:15px;border-radius:50%;
+    border:2.5px solid #0a0f0c;transform:translate(-50%,-50%);left:0%;
+    transition:left .7s cubic-bezier(.22,1,.36,1),background .3s,opacity .3s;opacity:0;z-index:2;
+  }
+  .axis-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;font-size:12.5px;color:var(--muted)}
+  .axis-legend span{display:inline-flex;align-items:center;gap:7px}
+  .axis-legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .method{font-size:13px;color:var(--faint);line-height:1.7;margin:16px 0 0}
+
+  /* ---------- findings / suggestions ---------- */
+  ul.findings,ul.suggestions{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  .finding{
+    display:flex;gap:11px;background:#0a0f0c;border:1px solid var(--line);
+    border-radius:12px;padding:13px 15px;animation:tileIn .3s both;
+  }
+  .finding .sev{flex:none;width:9px;height:9px;border-radius:50%;margin-top:6px}
+  .finding.high .sev{background:var(--red-deep);box-shadow:0 0 8px rgba(239,68,68,.7)}
+  .finding.mid .sev{background:var(--amber)}
+  .finding.good .sev{background:var(--green)}
+  .finding .f-title{font-weight:700;font-size:15px}
+  .finding .f-desc{color:var(--muted);font-size:13.5px;line-height:1.6;margin-top:2px}
+  .finding .f-tag{font-family:var(--mono);font-size:11px;margin-left:auto;flex:none;padding-top:3px}
+  .finding.high .f-tag{color:var(--red)} .finding.mid .f-tag{color:var(--amber)} .finding.good .f-tag{color:var(--green)}
+  .suggestions li{
+    display:flex;gap:11px;font-size:14.5px;line-height:1.65;color:var(--muted);
+    background:#0a0f0c;border:1px solid var(--line);border-radius:12px;padding:13px 15px;
+    animation:tileIn .3s both;
+  }
+  .suggestions li b{color:var(--ink)}
+  .suggestions .n{
+    flex:none;width:23px;height:23px;border-radius:7px;background:rgba(163,230,53,.12);
+    color:var(--lime);font-family:var(--mono);font-size:12.5px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;margin-top:1px;
+  }
+  .empty-note{color:var(--faint);font-size:14.5px;line-height:1.7;margin:0}
+
+  /* ---------- generator ---------- */
+  .gen-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:22px;align-items:start}
+  .seg{display:flex;background:#0a0f0c;border:1px solid var(--line2);border-radius:12px;padding:4px;gap:4px}
+  .seg button{
+    flex:1;min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--muted);
+    font-size:15px;font-weight:600;transition:all .18s;
+  }
+  .seg button[aria-pressed="true"]{background:rgba(74,222,128,.14);color:var(--green)}
+  .gen-ctrl{margin-top:18px}
+  .gen-ctrl label{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:10px}
+  .gen-ctrl label output{font-family:var(--mono);color:var(--lime);font-weight:700}
+  input[type="range"]{width:100%;height:36px;accent-color:var(--green);margin:0}
+  .check-row{display:flex;align-items:center;gap:11px;margin-top:8px;cursor:pointer;min-height:44px;font-size:14.5px}
+  .check-row input{width:21px;height:21px;accent-color:var(--green);flex:none;margin:0}
+  .check-row small{color:var(--faint)}
+  .gen-out{
+    background:#0a0f0c;border:1.5px solid var(--line2);border-radius:14px;padding:18px;
+    font-family:var(--mono);font-size:clamp(16px,2.6vw,20px);line-height:1.65;word-break:break-all;
+    min-height:76px;display:flex;align-items:center;
+  }
+  .gen-meta{font-size:13px;color:var(--muted);margin:11px 0 0;line-height:1.65}
+  .gen-meta b{font-family:var(--mono);color:var(--lime)}
+  .gen-btns{display:flex;flex-wrap:wrap;gap:9px;margin-top:15px}
+  .btn{
+    min-height:47px;padding:10px 19px;border-radius:12px;border:1px solid var(--line2);
+    background:var(--panel2);color:var(--ink);font-size:15px;font-weight:600;
+    display:inline-flex;align-items:center;gap:8px;transition:all .15s;
+  }
+  .btn:hover{border-color:var(--faint)}
+  .btn:active{transform:scale(.97)}
+  .btn.primary{background:var(--green);border-color:var(--green);color:#06130a}
+  .btn.primary:hover{background:var(--lime);border-color:var(--lime)}
+  .btn.copied{background:rgba(74,222,128,.16);border-color:var(--green);color:var(--green)}
+
+  footer{margin-top:26px;color:var(--faint);font-size:13px;line-height:1.75;border-top:1px solid var(--line);padding-top:18px}
+  footer b{color:var(--muted)}
+
+  @media (max-width:900px){
+    .col-input,.col-gauge,.col-find,.col-suggest{grid-column:span 12}
+    .scenarios{grid-template-columns:1fr}
+    .gen-grid{grid-template-columns:1fr}
+    .stats{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (max-width:520px){
+    .wrap{padding:20px 14px 48px}
+    .panel{padding:17px 15px;border-radius:14px}
+    #pw{font-size:17px;height:54px}
+    .icon-btn{width:48px;height:54px}
+    .axis-tick span{font-size:10px}
+    .finding .f-tag{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001s !important;animation-iteration-count:1 !important;transition-duration:.001s !important}
+    html{scroll-behavior:auto}
+    .bar-fill::after{animation:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <span class="lab-tag"><span class="dot"></span>PASSWORD LAB · 本地分析</span>
+    <h1>你的密码，<span class="hl">能撑多久？</span></h1>
+    <p class="sub">输入一个<b>测试密码</b>，实时拆解它的强度，并模拟三种攻击方式下被破解需要的时间。所有计算只在你的浏览器里完成。</p>
+  </header>
+
+  <div class="grid">
+
+    <!-- 输入与拆解 -->
+    <section class="panel col-input" aria-labelledby="h-input">
+      <div class="panel-head"><span id="h-input">输入测试密码</span><span class="right">不上传 · 不保存 · 不记录</span></div>
+
+      <div class="warn" role="note">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span><b>不要输入你正在使用的真实密码。</b>这里只适合测试密码的「长相」——比如你平时设密码的套路。页面不会把输入发送到任何地方，刷新后即消失。</span>
+      </div>
+
+      <label class="field-label" for="pw">测试密码</label>
+      <div class="input-row">
+        <div class="input-box">
+          <input id="pw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off"
+                 spellcheck="false" placeholder="输入一个测试密码" aria-describedby="pw-hint">
+        </div>
+        <button class="icon-btn" id="toggle-show" type="button" aria-label="显示密码" aria-pressed="false">
+          <svg id="eye-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <button class="icon-btn" id="clear-btn" type="button" aria-label="清空输入">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p id="pw-hint" class="empty-note" style="margin-top:9px;font-size:13px">输入后下方所有结果会实时更新。</p>
+
+      <div class="examples">
+        <p>一键填入示例（看看它们有多脆）：</p>
+        <div class="chips" id="example-chips"></div>
+      </div>
+
+      <div class="breakdown">
+        <h3>字符拆解</h3>
+        <div id="tiles"><span class="tiles-empty">还没有输入，字符会逐个出现在这里。</span></div>
+        <div class="legend" aria-hidden="true">
+          <span><i class="sw lower"></i>小写字母</span>
+          <span><i class="sw upper"></i>大写字母</span>
+          <span><i class="sw digit"></i>数字</span>
+          <span><i class="sw symbol"></i>符号</span>
+          <span><i class="sw flag"></i>底部红线 = 命中规律</span>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="k">长度</div><div class="v" id="st-len">0</div><div class="note" id="st-len-note">至少 12 位更稳妥</div></div>
+        <div class="stat"><div class="k">字符集大小</div><div class="v" id="st-charset">0</div><div class="note">每位可取的字符数</div></div>
+        <div class="stat"><div class="k">原始熵</div><div class="v" id="st-raw">0<small> bit</small></div><div class="note">假设完全随机时的上限</div></div>
+        <div class="stat"><div class="k">有效熵</div><div class="v" id="st-eff" style="color:var(--lime)">0<small> bit</small></div><div class="note">扣掉规律后的真实强度</div></div>
+      </div>
+      <div class="types" id="type-pills">
+        <span class="type-pill" data-type="lower">小写字母 a–z</span>
+        <span class="type-pill" data-type="upper">大写字母 A–Z</span>
+        <span class="type-pill" data-type="digit">数字 0–9</span>
+        <span class="type-pill" data-type="symbol">符号 !@#…</span>
+        <span class="type-pill" data-type="other">其他字符</span>
+      </div>
+    </section>
+
+    <!-- 仪表 -->
+    <section class="panel col-gauge" aria-labelledby="h-gauge">
+      <div class="panel-head"><span id="h-gauge">强度仪表</span></div>
+      <div class="gauge-wrap">
+        <svg class="gauge-svg" viewBox="0 0 300 178" role="img" aria-label="密码强度评分仪表">
+          <path class="gauge-track" d="M 30 160 A 120 120 0 0 1 270 160" pathLength="100"/>
+          <path class="gauge-arc" id="gauge-arc" d="M 30 160 A 120 120 0 0 1 270 160" pathLength="100"
+                stroke-dasharray="100" stroke-dashoffset="100"/>
+          <text class="gauge-score" id="gauge-score" x="150" y="128" text-anchor="middle">0</text>
+          <text class="gauge-unit" x="150" y="152" text-anchor="middle">/ 100 分</text>
+        </svg>
+        <div class="level" id="level" style="color:var(--faint)">等待输入</div>
+        <p class="verdict" id="verdict" aria-live="polite">输入一个测试密码，或者点一个示例，看看它在攻击者面前能撑多久。</p>
+        <div class="guesses" id="guesses">攻击者预计需要尝试的次数会显示在这里。</div>
+      </div>
+    </section>
+
+    <!-- 攻击场景 -->
+    <section class="panel col-full" aria-labelledby="h-attack">
+      <div class="panel-head"><span id="h-attack">三种攻击场景 · 预计破解时间</span><span class="right">粗略估算</span></div>
+      <div class="scenarios">
+        <article class="scenario" id="sc-online">
+          <div class="s-name">在线限速猜测</div>
+          <div class="s-rate">在登录页慢慢试 · 100 次/小时<br>网站有验证码与锁定策略时</div>
+          <div class="s-time">—</div>
+          <div class="s-sub">等待输入</div>
+          <div class="bar"><div class="bar-fill"></div></div>
+          <div class="bar-labels"><span>1 秒</span><span>1 年</span><span>宇宙年龄</span></div>
+        </article>
+        <article class="scenario" id="sc-slow">
+          <div class="s-name">离线慢哈希</div>
+          <div class="s-rate">数据库泄露后离线破解 · 1 万次/秒<br>bcrypt / Argon2 等慢哈希</div>
+          <div class="s-time">—</div>
+          <div class="s-sub">等待输入</div>
+          <div class="bar"><div class="bar-fill"></div></div>
+          <div class="bar-labels"><span>1 秒</span><span>1 年</span><span>宇宙年龄</span></div>
+        </article>
+        <article class="scenario" id="sc-fast">
+          <div class="s-name">离线快哈希 / GPU</div>
+          <div class="s-rate">数据库泄露后离线破解 · 100 亿次/秒<br>MD5 / SHA-1 等快哈希 + 显卡阵列</div>
+          <div class="s-time">—</div>
+          <div class="s-sub">等待输入</div>
+          <div class="bar"><div class="bar-fill"></div></div>
+          <div class="bar-labels"><span>1 秒</span><span>1 年</span><span>宇宙年龄</span></div>
+        </article>
+      </div>
+
+      <div class="axis">
+        <h3>放到同一把时间尺上看（对数刻度，每一格跨度巨大）</h3>
+        <div class="axis-track" id="axis-track">
+          <div class="axis-line"></div>
+          <div class="axis-dot" id="dot-online" style="background:#38bdf8"></div>
+          <div class="axis-dot" id="dot-slow" style="background:var(--amber)"></div>
+          <div class="axis-dot" id="dot-fast" style="background:var(--red-deep)"></div>
+        </div>
+        <div class="axis-legend">
+          <span><i style="background:#38bdf8"></i>在线限速</span>
+          <span><i style="background:var(--amber)"></i>离线慢哈希</span>
+          <span><i style="background:var(--red-deep)"></i>离线快哈希 / GPU</span>
+        </div>
+      </div>
+      <p class="method">估算方法：先按有效熵推算平均需要尝试的次数（约 2<sup>有效熵−1</sup> 次，命中常见弱口令时直接按字典顺序估算），再除以各场景的猜测速度。实际时间取决于网站用的哈希算法、攻击者硬件、字典质量，以及密码是否已在泄露库中——所以请把这里当作量级参考，而不是保证。</p>
+    </section>
+
+    <!-- 风险点 -->
+    <section class="panel col-find" aria-labelledby="h-find">
+      <div class="panel-head"><span id="h-find">发现的风险点</span></div>
+      <div id="findings-box"><p class="empty-note">输入后，这里会逐条指出问题：常见弱口令、字典词、键盘规律、连续序列、重复、日期年份等等。</p></div>
+    </section>
+
+    <!-- 建议 -->
+    <section class="panel col-suggest" aria-labelledby="h-suggest">
+      <div class="panel-head"><span id="h-suggest">怎么改更强</span></div>
+      <div id="suggestions-box"><p class="empty-note">针对你的输入，这里会给出具体的改法，而不是空泛的「请使用强密码」。</p></div>
+    </section>
+
+    <!-- 生成器 -->
+    <section class="panel col-full" aria-labelledby="h-gen">
+      <div class="panel-head"><span id="h-gen">本地生成强口令</span><span class="right">crypto.getRandomValues</span></div>
+      <div class="gen-grid">
+        <div>
+          <div class="seg" role="group" aria-label="生成方式">
+            <button type="button" id="mode-pass" aria-pressed="true">随机密码</button>
+            <button type="button" id="mode-phrase" aria-pressed="false">口令短语</button>
+          </div>
+          <div class="gen-ctrl">
+            <label for="gen-len"><span id="gen-len-label">密码长度</span><output id="gen-len-out" for="gen-len">16 位</output></label>
+            <input type="range" id="gen-len" min="12" max="32" step="1" value="16">
+          </div>
+          <label class="check-row" for="gen-symbols">
+            <input type="checkbox" id="gen-symbols" checked>
+            <span id="gen-symbols-label">包含符号 <small>（!@#$…）</small></span>
+          </label>
+          <p class="gen-meta" id="gen-note">随机密码已避开 l / 1 / O / 0 等易混淆字符。生成完全在本地进行，不会保存。</p>
+        </div>
+        <div>
+          <div class="gen-out" id="gen-out" aria-live="polite">点「换一个」生成</div>
+          <p class="gen-meta" id="gen-meta"></p>
+          <div class="gen-btns">
+            <button class="btn primary" id="gen-btn" type="button">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              换一个
+            </button>
+            <button class="btn" id="copy-btn" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span id="copy-label">复制</span>
+            </button>
+            <button class="btn" id="use-btn" type="button">填入上方测试</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <p style="margin:0"><b>关于这个工具：</b>它演示的是攻击者视角下的密码强度——字典、键盘规律和日期都会让「看起来复杂」的密码变得很好猜。真正保护账号的组合是：每个网站用不同的长密码 + 密码管理器 + 两步验证。输入内容只存在于当前页面内存中，关闭或刷新即消失。</p>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   密码强度分析 —— 全部在浏览器本地运行，不发送、不保存输入
+   ============================================================ */
+var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- 数据：常见弱口令（按大致流行度排序） ---------- */
+var COMMON = [
+  "123456","123456789","12345","12345678","password","1234567","qwerty","1234567890",
+  "123123","111111","1234","iloveyou","000000","abc123","password1","1q2w3e",
+  "qwerty123","654321","666666","888888","123321","woaini","5201314","a123456",
+  "admin","admin123","letmein","welcome","monkey","dragon","football","sunshine",
+  "princess","superman","qazwsx","charlie","aa123456","login","passw0rd","p@ssw0rd",
+  "123qwe","1qaz2wsx","zxcvbnm","asdfgh","112233","520520","1314520","woaini520",
+  "iloveyou520","5201314520","123654","qwertyuiop","asdfghjkl","1q2w3e4r","q1w2e3r4",
+  "abcd1234","123456a","a1234567","123456789a","woaiwojia","zhongguo","nihao123",
+  "shouji123","mima1234","test1234","root1234","user1234","guest123","changeme"
+];
+var COMMON_SET = {};
+COMMON.forEach(function(w,i){ COMMON_SET[w] = i; });
+
+/* ---------- 数据：字典词（英文常见词 + 拼音） ---------- */
+var DICT = [
+  "password","admin","welcome","monkey","dragon","football","sunshine","princess",
+  "superman","freedom","computer","internet","hello","world","love","happy","troubador","troubadour",
+  "birthday","baseball","hockey","michelle","jennifer","family","friend","forever","beautiful",
+  "summer","winter","spring","autumn","coffee","music","soccer","basketball",
+  "qwerty","letmein","shadow","master","killer","hunter","charlie","thomas",
+  "jordan","michael","jessica","pepper","ginger","marlboro","diamond","golden",
+  "silver","secret","magic","angel","demon","tiger","panda","eagle","wolf",
+  "woaini","nihao","zhongguo","beijing","shanghai","guangzhou","shenzhen",
+  "xuexiao","shouji","diannao","pengyou","jiating","xuexi","gongzuo","shengri",
+  "mima","wangluo","anquan","xiaoming","xiaohong","laoshi","tongxue","daxue",
+  "gaokao","kaoyan","biye","chenggong","kuaile","xingfu","meili","yingxiong"
+];
+var KEYBOARD_ROWS = ["1234567890","qwertyuiop","asdfghjkl","zxcvbnm","1qaz2wsx","qazwsxedc","1q2w3e4r5t"];
+
+/* ---------- 工具 ---------- */
+function $(id){ return document.getElementById(id); }
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function charType(ch){
+  if(ch>="a"&&ch<="z") return "lower";
+  if(ch>="A"&&ch<="Z") return "upper";
+  if(ch>="0"&&ch<="9") return "digit";
+  if(ch===" "||ch==="-"||ch==="_"||ch==="." ) return "symbol";
+  if(ch.charCodeAt(0)<128) return "symbol";
+  return "other";
+}
+var LEET = {"@":"a","0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","$":"s","!":"i","8":"b"};
+function leetNormalize(s){
+  var out="",changed=false;
+  for(var i=0;i<s.length;i++){
+    var c=s[i].toLowerCase();
+    if(LEET[c] && /[a-z]/.test(LEET[c])){ out+=LEET[c]; if(c!==LEET[c]) changed=true; }
+    else out+=c;
+  }
+  return {text:out,changed:changed};
+}
+
+/* ---------- 分析核心 ---------- */
+function analyze(pw){
+  var len = pw.length;
+  var types = {lower:false,upper:false,digit:false,symbol:false,other:false};
+  var i,ch;
+  for(i=0;i<len;i++) types[charType(pw[i])]=true;
+  var charset = (types.lower?26:0)+(types.upper?26:0)+(types.digit?10:0)+(types.symbol?33:0)+(types.other?60:0);
+  var raw = charset>1 ? len*Math.log2(charset) : 0;
+
+  var findings=[];      // {sev,title,desc,tag}
+  var suggestions=[];   // {html}
+  var flagged={};       // index -> true（字符拆解红线）
+  var penalty=0;
+  var effCap=Infinity;  // 规律模型给出的有效熵上限
+  var exactGuesses=null;
+
+  function flagRange(a,b){ for(var k=a;k<b && k<len;k++) flagged[k]=true; }
+
+  var lower = pw.toLowerCase();
+  var leet = leetNormalize(pw);
+  var isPhrase=false, phraseTokens=[];
+
+  /* 口令短语检测：多个字母词用分隔符连接（允许末尾带数字/符号后缀） */
+  var phraseCore = pw.replace(/[-_.\s]*\d+[^A-Za-z0-9]?$/,"");
+  var tokens = phraseCore.split(/[-_.\s]+/).filter(function(t){return t.length>0;});
+  if(tokens.length>=3 && tokens.every(function(t){return /^[A-Za-z]+$/.test(t) && t.length>=3;})){
+    isPhrase=true; phraseTokens=tokens;
+  }
+
+  /* 1. 常见弱口令精确命中 */
+  var commonIdx = (lower in COMMON_SET) ? COMMON_SET[lower]
+                : (leet.text in COMMON_SET) ? COMMON_SET[leet.text] : -1;
+  if(commonIdx>=0){
+    exactGuesses = commonIdx+2; // 字典攻击时第几次尝试就命中量级
+    flagRange(0,len);
+    findings.push({sev:"high",tag:"字典命中",title:"这是最常见的弱口令之一",
+      desc:"它出现在公开的常见密码榜单前列，攻击者的字典里排在最前面，几乎第一批就会被试到。字符种类再多也救不了它。"});
+  }
+
+  /* 2. 字典词包含 */
+  var dictHit=null;
+  if(!isPhrase){
+    for(i=0;i<DICT.length;i++){
+      var w=DICT[i];
+      var pos=leet.text.indexOf(w);
+      if(pos>=0 && (!dictHit || w.length>dictHit.word.length)) dictHit={word:w,pos:pos};
+    }
+  }
+  if(dictHit && commonIdx<0){
+    var coverage=dictHit.word.length/len;
+    flagRange(dictHit.pos,dictHit.pos+dictHit.word.length);
+    var leetUsed = leet.changed && pw.toLowerCase().indexOf(dictHit.word)<0;
+    findings.push({sev:coverage>=0.4?"high":"mid",tag:"字典词",
+      title:"包含字典词「"+dictHit.word+"」"+(leetUsed?"（含 leet 替换）":""),
+      desc: leetUsed
+        ? "把 a 换成 @、o 换成 0 这类替换攻击者早就写进规则了，几乎不增加破解难度。"
+        : "攻击者会先用词典里的词做组合尝试，单词本身贡献的强度远低于随机字符。"});
+    if(coverage>=0.4){
+      /* 词 + 常见后缀模型：单词约 16 bit，其余字符按常见拼凑方式打折 */
+      var remBits=0;
+      for(i=0;i<len;i++){
+        if(i>=dictHit.pos && i<dictHit.pos+dictHit.word.length) continue;
+        var t=charType(pw[i]);
+        remBits += t==="digit"?2.5 : t==="symbol"?3 : 3.5;
+      }
+      effCap=Math.min(effCap, 16+remBits+(leetUsed?3:0));
+    }else{
+      penalty += 8+10*coverage;
+    }
+  }
+
+  /* 2b. 包含一整段常见弱口令，如 woaini5201314 里的 woaini520 */
+  if(commonIdx<0 && !isPhrase){
+    var subHit=null;
+    for(i=0;i<COMMON.length;i++){
+      var cw=COMMON[i];
+      if(cw.length>=7 && cw.length<len && lower.indexOf(cw)>=0 && (!subHit || cw.length>subHit.length)) subHit=cw;
+    }
+    if(subHit && dictHit && subHit.length<=dictHit.word.length) subHit=null;
+    if(subHit){
+      if(dictHit && subHit.indexOf(dictHit.word)>=0){
+        findings=findings.filter(function(f){return f.tag!=="字典词";});
+      }
+      flagRange(lower.indexOf(subHit),lower.indexOf(subHit)+subHit.length);
+      findings.push({sev:"high",tag:"弱口令片段",
+        title:"包含常见弱口令片段「"+subHit+"」",
+        desc:"在常见口令前后加几个字符是攻击者规则集的标配，整段都会被当作已知信息。"});
+      effCap=Math.min(effCap, 18+(len-subHit.length)*2);
+    }
+  }
+
+  /* 3. 键盘规律 */
+  var kbHit=null;
+  for(var r=0;r<KEYBOARD_ROWS.length;r++){
+    var row=KEYBOARD_ROWS[r], rev=row.split("").reverse().join("");
+    [row,rev].forEach(function(seq){
+      for(var L=Math.min(seq.length,len);L>=4;L--){
+        for(var s=0;s+L<=seq.length;s++){
+          var sub=seq.substr(s,L), p=lower.indexOf(sub);
+          if(p>=0 && (!kbHit || L>kbHit.len)) kbHit={text:sub,pos:p,len:L};
+        }
+        if(kbHit && kbHit.len===L) break;
+      }
+    });
+  }
+  if(kbHit && dictHit && kbHit.pos>=dictHit.pos && kbHit.pos+kbHit.len<=dictHit.pos+dictHit.word.length){
+    kbHit=null; /* 与字典词重合时不重复报告 */
+  }
+  if(kbHit){
+    flagRange(kbHit.pos,kbHit.pos+kbHit.len);
+    findings.push({sev:kbHit.len>=6?"high":"mid",tag:"键盘规律",
+      title:"包含键盘顺序「"+kbHit.text+"」",
+      desc:"在键盘上顺着敲出来的串是字典攻击的重点目标，看起来长，实际组合数很少。"});
+    if(kbHit.len/len>=0.5){
+      effCap=Math.min(effCap, 14+(len-kbHit.len)*3);
+    }else{
+      penalty += 4+kbHit.len*1.6;
+    }
+  }
+
+  /* 4. 连续序列 abc / 123（升序或降序，长度>=3） */
+  var seqRuns=[], runStart=0, runDir=0;
+  function flushRun(end){
+    if(runDir!==0 && end-runStart>=3) seqRuns.push({pos:runStart,len:end-runStart});
+  }
+  for(i=1;i<=len;i++){
+    var d=0;
+    if(i<len){
+      var a=pw[i-1].toLowerCase(), b=pw[i].toLowerCase();
+      var sameClass=(/[a-z]/.test(a)&&/[a-z]/.test(b))||(/[0-9]/.test(a)&&/[0-9]/.test(b));
+      if(sameClass) d=b.charCodeAt(0)-a.charCodeAt(0);
+      if(d!==1&&d!==-1) d=0;
+    }
+    if(d===0 || (runDir!==0 && d!==runDir)){
+      flushRun(i); runStart=(d===0?i:i-1); runDir=d;
+    }else if(runDir===0){ runDir=d; }
+  }
+  /* 数字序列若与键盘行重合则不重复计 */
+  seqRuns=seqRuns.filter(function(run){
+    return !(kbHit && run.pos>=kbHit.pos && run.pos+run.len<=kbHit.pos+kbHit.len);
+  });
+  if(seqRuns.length){
+    var longest=seqRuns.reduce(function(m,x){return x.len>m.len?x:m;},seqRuns[0]);
+    seqRuns.forEach(function(run){ flagRange(run.pos,run.pos+run.len); });
+    findings.push({sev:longest.len>=5?"high":"mid",tag:"连续序列",
+      title:"包含连续序列「"+pw.substr(longest.pos,longest.len)+"」",
+      desc:"abc、123 这类顺子在猜测规则里是固定套路，几乎不提供额外强度。"});
+    penalty += seqRuns.reduce(function(s,x){return s+2+x.len*1.4;},0);
+  }
+
+  /* 5. 重复 */
+  var repRun=null, rs=0;
+  for(i=1;i<=len;i++){
+    if(i===len || pw[i]!==pw[rs]){
+      if(i-rs>=3 && (!repRun || i-rs>repRun.len)) repRun={pos:rs,len:i-rs,ch:pw[rs]};
+      rs=i;
+    }
+  }
+  if(repRun){
+    flagRange(repRun.pos,repRun.pos+repRun.len);
+    findings.push({sev:"mid",tag:"重复字符",
+      title:"「"+repRun.ch+"」连续重复 "+repRun.len+" 次",
+      desc:"重复字符让实际组合数大幅缩水，aaaa、1111 这类串会被优先尝试。"});
+    penalty += (repRun.len-1)*2.2;
+  }
+  var period=0;
+  for(var p=1;p<=len/2;p++){
+    var ok=true;
+    for(i=p;i<len;i++) if(pw[i]!==pw[i%p]){ ok=false; break; }
+    if(ok){ period=p; break; }
+  }
+  if(period && len>=6){
+    flagRange(0,len);
+    findings.push({sev:"high",tag:"重复模式",
+      title:"整体是「"+pw.substr(0,period)+"」的重复",
+      desc:"把一小段重复几遍并不会让它更难猜，攻击者只需猜中那一小段。"});
+    effCap=Math.min(effCap, period*Math.log2(Math.max(charset,2))+3);
+  }
+  /* 子串重复三遍以上，如 abcabcabc123 */
+  if(!period){
+    var repSub=null;
+    for(var u=2;u<=6 && !repSub;u++){
+      for(var s0=0;s0+u*3<=len;s0++){
+        var unit=pw.substr(s0,u), reps=1;
+        while(pw.substr(s0+reps*u,u)===unit) reps++;
+        if(reps>=3){ repSub={pos:s0,unit:unit,reps:reps}; break; }
+      }
+    }
+    if(repSub){
+      flagRange(repSub.pos,repSub.pos+repSub.unit.length*repSub.reps);
+      findings.push({sev:"high",tag:"重复模式",
+        title:"「"+repSub.unit+"」重复了 "+repSub.reps+" 遍",
+        desc:"把一小段重复几遍并不会让它更难猜，攻击者只需猜中那一小段。"});
+      var restLen=len-repSub.unit.length*repSub.reps;
+      effCap=Math.min(effCap, repSub.unit.length*Math.log2(Math.max(charset,2))+restLen*2+2);
+    }
+  }
+  /* CamelCase 单词组合，如 MyDog2024 / CorrectHorseBattery */
+  var camel=pw.match(/^(?:[A-Z][a-z]+){2,}/);
+  if(camel && !isPhrase){
+    var segs=camel[0].match(/[A-Z][a-z]+/g);
+    if(segs.length>=2 && camel[0].length>=5){
+      findings.push({sev:segs.length>=4?"good":"mid",tag:"单词组合",
+        title:segs.length+" 个单词拼成的组合（"+segs.join(" + ")+"）",
+        desc:segs.length>=4
+          ? "多个不相关的词拼在一起很难猜，这是好记又安全的思路。"
+          : "单词组合的方向是对的，但词太少时字典组合攻击仍然可行。再加一两个不相关的词。"});
+      var remBits2=0;
+      for(i=camel[0].length;i<len;i++){
+        var tt=charType(pw[i]);
+        remBits2 += tt==="digit"?2.5 : tt==="symbol"?3 : 3.5;
+      }
+      effCap=Math.min(effCap, segs.length*12+remBits2);
+    }
+  }
+
+  /* 6. 日期 / 年份 */
+  function findStandalone(re){
+    var m, g=new RegExp(re.source,"g");
+    while((m=g.exec(pw))!==null){
+      var before=m.index>0?pw[m.index-1]:"", after=pw[m.index+m[0].length]||"";
+      if(!/[0-9]/.test(before) && !/[0-9]/.test(after)) return m;
+    }
+    return null;
+  }
+  var dateMatch = findStandalone(/(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/);
+  var yearMatch = findStandalone(/(19|20)\d{2}/);
+  if(dateMatch){
+    flagRange(dateMatch.index,dateMatch.index+8);
+    findings.push({sev:"high",tag:"日期",
+      title:"包含完整日期「"+dateMatch[0]+"」",
+      desc:"生日、纪念日是社工和字典攻击的首选。8 位日期的实际组合只有几万种。"});
+    penalty += 14;
+  }else if(yearMatch){
+    flagRange(yearMatch.index,yearMatch.index+4);
+    findings.push({sev:"mid",tag:"年份",
+      title:"包含年份「"+yearMatch[0]+"」",
+      desc:"年份只有几十种合理取值，放在密码里等于白送攻击者一段已知信息。"});
+    penalty += 8;
+  }
+
+  /* 7. 结构套路：首字母大写 + 单词 + 数字 + 符号 */
+  if(/^[A-Z][a-z]+\d+[^A-Za-z0-9]?$/.test(pw) && len>=7){
+    findings.push({sev:"mid",tag:"结构套路",
+      title:"典型的「首字母大写 + 单词 + 数字 + 符号」结构",
+      desc:"这正是为了凑复杂度规则发明的套路，破解工具的规则集第一批就覆盖它。"});
+    penalty += 6;
+  }
+  if(/\d{2,}$/.test(pw) && !/^\d+$/.test(pw) && !dateMatch && !yearMatch && commonIdx<0){
+    findings.push({sev:"mid",tag:"数字后缀",
+      title:"以数字结尾",
+      desc:"在词后面加 123、520、888 是最常见的拼凑方式，规则攻击会系统性地枚举。"});
+    penalty += 3;
+  }
+
+  /* 8. 长度与字符类型 */
+  var typeCount=[types.lower,types.upper,types.digit,types.symbol].filter(Boolean).length;
+  if(len>0 && len<8){
+    findings.push({sev:"high",tag:"太短",
+      title:"只有 "+len+" 位",
+      desc:"长度是强度的地基。8 位以下即使字符种类齐全，离线破解也只是时间问题。"});
+    penalty += (8-len)*3;
+  }else if(len>=8 && len<12){
+    findings.push({sev:"mid",tag:"偏短",
+      title:"长度 "+len+" 位，还可以更长",
+      desc:"12 位以上、或改用口令短语，强度会有质的提升。"});
+  }
+  if(len>0 && typeCount===1 && !isPhrase){
+    var only = types.digit?"纯数字":types.lower?"纯小写字母":types.upper?"纯大写字母":"单一字符类型";
+    findings.push({sev:types.digit&&len<=8?"high":"mid",tag:"字符单一",
+      title:only,
+      desc:types.digit?"纯数字的组合空间很小，8 位数字也只有一亿种，GPU 眨眼就能跑完。"
+                      :"只用一种字符，每位能提供的组合数有限，拉长长度或混入其他类型更有效。"});
+  }
+  if(isPhrase){
+    findings.push({sev:phraseTokens.length>=5?"good":"mid",tag:"口令短语",
+      title:phraseTokens.length+" 个词组成的口令短语",
+      desc:phraseTokens.length>=5
+        ? "词数够多时，短语既好记又难猜，这是目前推荐的做法之一。"
+        : "方向是对的，但词数偏少。再加 1–2 个不相关的词，强度会成倍增长。"});
+    effCap=Math.min(effCap, phraseTokens.length*9 + (types.digit?4:0) + (types.symbol?3:0));
+  }
+
+  /* ---------- 有效熵 ---------- */
+  var eff;
+  if(exactGuesses!==null){
+    eff = Math.log2(exactGuesses)+1;
+  }else{
+    eff = Math.min(raw-penalty, effCap);
+    eff = clamp(eff, Math.min(4,raw), raw);
+  }
+  var guesses = exactGuesses!==null ? exactGuesses : Math.pow(2,Math.max(eff-1,0));
+
+  /* 精确命中弱口令时只保留最关键一条，避免重复刷屏 */
+  if(commonIdx>=0) findings=findings.slice(0,1);
+
+  /* 正面反馈 */
+  if(len>=16 && findings.every(function(f){return f.sev!=="high";})){
+    findings.push({sev:"good",tag:"长度优势",title:"长度达到 "+len+" 位",
+      desc:"足够长是抵抗离线破解最可靠的手段，你已经做到了。"});
+  }
+  if(findings.length===0 && len>0){
+    findings.push({sev:"good",tag:"未发现规律",title:"没有发现明显规律",
+      desc:"没有字典词、键盘顺序、序列或日期，攻击者只能老老实实硬猜。"});
+  }
+
+  /* ---------- 建议 ---------- */
+  if(commonIdx>=0 || (dictHit && dictHit.word.length/len>=0.4)){
+    suggestions.push("<b>换掉这个词。</b>字典词和常见口令是攻击者的第一批尝试对象，换成随机串或几个不相关的词组成的短语。");
+  }
+  if(kbHit || seqRuns.length){
+    suggestions.push("<b>打散顺序。</b>键盘顺序和 abc/123 顺子几乎不提供强度，把它们换成无规律的字符。");
+  }
+  if(dateMatch || yearMatch){
+    suggestions.push("<b>去掉日期和年份。</b>生日、年份这类个人信息最容易被猜到，也最容易从社交平台查到。");
+  }
+  if(len<12){
+    suggestions.push("<b>先拉长，再谈复杂度。</b>加到 16 位以上（或 5 个词以上的短语），比在短密码里塞符号有效得多。");
+  }
+  if(typeCount<3 && !isPhrase && len>=8){
+    suggestions.push("<b>混入更多字符类型</b>能扩大每位的组合空间，但前提是长度足够——长度优先于种类。");
+  }
+  if(eff>=65){
+    suggestions.push("<b>这个强度已经不错。</b>剩下的关键是每个网站用不同的密码，并开启两步验证——再强的密码，复用也会被撞库一锅端。");
+  }else{
+    suggestions.push("<b>用下面的生成器</b>生成一个随机密码或口令短语，存进密码管理器，不要靠脑子记每个网站的密码。");
+    suggestions.push("<b>每个网站用不同的密码 + 两步验证。</b>某个网站泄露时，其他账号才不会跟着沦陷。");
+  }
+
+  return {len:len,types:types,charset:charset,raw:raw,eff:eff,guesses:guesses,
+          findings:findings,suggestions:suggestions,flagged:flagged,
+          exact:exactGuesses!==null,isPhrase:isPhrase};
+}
+
+/* ---------- 评分与等级 ---------- */
+function scoreOf(eff){
+  var pts=[[0,0],[20,12],[28,25],[40,42],[55,58],[70,74],[85,88],[100,100]];
+  for(var i=1;i<pts.length;i++){
+    if(eff<=pts[i][0]){
+      var a=pts[i-1],b=pts[i];
+      return Math.round(a[1]+(b[1]-a[1])*(eff-a[0])/(b[0]-a[0]));
+    }
+  }
+  return 100;
+}
+function levelOf(eff){
+  if(eff<28) return {name:"极弱",color:"#f87171",verdict:"攻击者几乎不用费力——这种密码在字典和规则面前撑不过第一轮。"};
+  if(eff<40) return {name:"弱",color:"#fb923c",verdict:"在线慢慢猜可能要花点时间，但只要数据库泄露、能离线破解，它很快就会被攻破。"};
+  if(eff<65) return {name:"一般",color:"#fbbf24",verdict:"能挡住随手一试的攻击，但面对离线 GPU 破解还不够稳。拉长一点会好很多。"};
+  if(eff<85) return {name:"强",color:"#4ade80",verdict:"离线破解也要付出巨大代价。保持每个网站密码不同，再开两步验证就很稳了。"};
+  return {name:"极强",color:"#a3e635",verdict:"以现在的硬件，硬猜它需要远超宇宙年龄的时间。剩下的风险主要来自复用和钓鱼，而不是破解。"};
+}
+
+/* ---------- 时间格式化 ---------- */
+var UNIVERSE_SEC = 13.8e9*365.25*24*3600;
+function fmtDuration(sec){
+  if(sec<1) return "不到 1 秒";
+  if(sec<60) return "约 "+Math.round(sec)+" 秒";
+  if(sec<3600) return "约 "+trimNum(sec/60)+" 分钟";
+  if(sec<86400) return "约 "+trimNum(sec/3600)+" 小时";
+  if(sec<86400*365.25) return "约 "+trimNum(sec/86400)+" 天";
+  var years=sec/(86400*365.25);
+  if(years<10000) return "约 "+trimNum(years)+" 年";
+  if(years<1e8) return "约 "+trimNum(years/1e4)+" 万年";
+  if(years<1.38e10) return "约 "+trimNum(years/1e8)+" 亿年";
+  var exp=Math.floor(Math.log10(years));
+  var mant=years/Math.pow(10,exp);
+  return "约 "+mant.toFixed(1)+"×10^"+exp+" 年";
+}
+function trimNum(n){
+  if(n>=100) return Math.round(n).toLocaleString("zh-CN");
+  if(n>=10) return (Math.round(n*10)/10).toString();
+  return (Math.round(n*10)/10).toString();
+}
+function fmtGuesses(g){
+  if(g<1000) return "约 "+Math.round(g)+" 次";
+  if(g<1e8) return "约 "+trimNum(g/1e4)+" 万次";
+  if(g<1e12) return "约 "+trimNum(g/1e8)+" 亿次";
+  var exp=Math.floor(Math.log10(g));
+  return "约 "+(g/Math.pow(10,exp)).toFixed(1)+"×10^"+exp+" 次";
+}
+function timeColor(sec){
+  if(sec<86400) return "#f87171";
+  if(sec<86400*365.25) return "#fb923c";
+  if(sec<86400*365.25*100) return "#fbbf24";
+  return "#4ade80";
+}
+function timeSub(sec){
+  if(sec<60) return "瞬间被攻破，毫无抵抗";
+  if(sec<86400) return "一天之内就会被攻破";
+  if(sec<86400*365.25) return "一年之内会被攻破";
+  if(sec<86400*365.25*100) return "需要数年到数十年，仍不算安全";
+  if(sec<UNIVERSE_SEC) return "远超人类寿命，硬猜不现实";
+  return "超过宇宙年龄（约 138 亿年）";
+}
+/* 对数尺：1 秒 -> 0%，宇宙年龄 -> 100% */
+function scalePct(sec){
+  var lo=0, hi=Math.log10(UNIVERSE_SEC);
+  return clamp(Math.log10(Math.max(sec,1))/hi*100, sec<1?0:1.5, 100);
+}
+
+/* ---------- 渲染 ---------- */
+var pwInput=$("pw"), scoreShown=0, scoreTarget=0, scoreAnim=null;
+function animateScore(to){
+  scoreTarget=to;
+  if(reducedMotion){ scoreShown=to; $("gauge-score").textContent=to; return; }
+  if(scoreAnim) cancelAnimationFrame(scoreAnim);
+  var from=scoreShown, start=performance.now();
+  function step(now){
+    var t=clamp((now-start)/550,0,1);
+    var e=1-Math.pow(1-t,3);
+    scoreShown=Math.round(from+(scoreTarget-from)*e);
+    $("gauge-score").textContent=scoreShown;
+    if(t<1) scoreAnim=requestAnimationFrame(step);
+  }
+  scoreAnim=requestAnimationFrame(step);
+}
+
+var SCENARIOS=[
+  {id:"sc-online",dot:"dot-online",rate:100/3600},
+  {id:"sc-slow",dot:"dot-slow",rate:1e4},
+  {id:"sc-fast",dot:"dot-fast",rate:1e10}
+];
+
+function render(){
+  var pw=pwInput.value;
+  var tiles=$("tiles");
+
+  if(!pw){
+    tiles.innerHTML='<span class="tiles-empty">还没有输入，字符会逐个出现在这里。</span>';
+    $("st-len").textContent="0"; $("st-charset").textContent="0";
+    $("st-raw").innerHTML='0<small> bit</small>'; $("st-eff").innerHTML='0<small> bit</small>';
+    $("st-len-note").textContent="至少 12 位更稳妥";
+    document.querySelectorAll(".type-pill").forEach(function(p){p.classList.remove("on");});
+    animateScore(0);
+    $("gauge-arc").style.strokeDashoffset=100;
+    $("gauge-arc").style.stroke="var(--faint)";
+    var lv=$("level"); lv.textContent="等待输入"; lv.style.color="var(--faint)";
+    $("verdict").textContent="输入一个测试密码，或者点一个示例，看看它在攻击者面前能撑多久。";
+    $("guesses").textContent="攻击者预计需要尝试的次数会显示在这里。";
+    SCENARIOS.forEach(function(s){
+      var el=$(s.id);
+      el.querySelector(".s-time").textContent="—";
+      el.querySelector(".s-time").style.color="";
+      el.querySelector(".s-sub").textContent="等待输入";
+      el.querySelector(".bar-fill").style.width="0%";
+      $(s.dot).style.opacity=0;
+    });
+    $("findings-box").innerHTML='<p class="empty-note">输入后，这里会逐条指出问题：常见弱口令、字典词、键盘规律、连续序列、重复、日期年份等等。</p>';
+    $("suggestions-box").innerHTML='<p class="empty-note">针对你的输入，这里会给出具体的改法，而不是空泛的「请使用强密码」。</p>';
+    return;
+  }
+
+  var r=analyze(pw);
+  var score=scoreOf(r.eff), level=levelOf(r.eff);
+
+  /* 字符拆解 */
+  tiles.innerHTML="";
+  var frag=document.createDocumentFragment();
+  for(var i=0;i<pw.length;i++){
+    var t=document.createElement("span");
+    t.className="tile "+charType(pw[i])+(r.flagged[i]?" flagged":"");
+    t.textContent=pw[i]===" "?"␣":pw[i];
+    t.style.animationDelay=(reducedMotion?0:Math.min(i*22,440))+"ms";
+    frag.appendChild(t);
+  }
+  tiles.appendChild(frag);
+
+  /* 统计 */
+  $("st-len").textContent=r.len;
+  $("st-len-note").textContent=r.len<8?"太短了，至少 12 位":r.len<12?"建议 12 位以上":r.len<16?"不错，16 位更稳":"长度很好";
+  $("st-charset").textContent=r.charset;
+  $("st-raw").innerHTML=Math.round(r.raw)+'<small> bit</small>';
+  $("st-eff").innerHTML=Math.round(r.eff)+'<small> bit</small>';
+  document.querySelectorAll(".type-pill").forEach(function(p){
+    p.classList.toggle("on",!!r.types[p.getAttribute("data-type")]);
+  });
+
+  /* 仪表 */
+  animateScore(score);
+  var arc=$("gauge-arc");
+  arc.style.strokeDashoffset=100-score;
+  arc.style.stroke=level.color;
+  var lvEl=$("level"); lvEl.textContent=level.name; lvEl.style.color=level.color;
+  $("verdict").textContent=level.verdict;
+  $("guesses").innerHTML = r.exact
+    ? "它在常见弱口令字典里排得很靠前，攻击者大约尝试 <b>"+fmtGuesses(r.guesses)+"</b> 就能命中。"
+    : "按有效熵 <b>"+Math.round(r.eff)+" bit</b> 估算，攻击者平均需要尝试 <b>"+fmtGuesses(r.guesses)+"</b> 才能猜中。原始熵 "+Math.round(r.raw)+" bit 与有效熵的差距，就是规律泄露的信息。";
+
+  /* 攻击场景 */
+  SCENARIOS.forEach(function(s){
+    var sec=r.guesses/s.rate;
+    var el=$(s.id), color=timeColor(sec);
+    var timeEl=el.querySelector(".s-time");
+    timeEl.textContent=fmtDuration(sec);
+    timeEl.style.color=color;
+    el.querySelector(".s-sub").textContent=timeSub(sec);
+    var fill=el.querySelector(".bar-fill");
+    fill.style.width=scalePct(sec)+"%";
+    fill.style.background=color;
+    var dot=$(s.dot);
+    dot.style.left=scalePct(sec)+"%";
+    dot.style.opacity=1;
+  });
+
+  /* 风险点（标题含用户输入片段，必须转义） */
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  var order={high:0,mid:1,good:2};
+  var sorted=r.findings.slice().sort(function(a,b){return order[a.sev]-order[b.sev];});
+  $("findings-box").innerHTML='<ul class="findings">'+sorted.map(function(f,idx){
+    return '<li class="finding '+f.sev+'" style="animation-delay:'+(reducedMotion?0:idx*60)+'ms">'
+      +'<span class="sev"></span><span><span class="f-title">'+esc(f.title)+'</span>'
+      +'<div class="f-desc">'+esc(f.desc)+'</div></span>'
+      +'<span class="f-tag">'+esc(f.tag)+'</span></li>';
+  }).join("")+"</ul>";
+
+  /* 建议 */
+  $("suggestions-box").innerHTML='<ul class="suggestions">'+r.suggestions.map(function(s,idx){
+    return '<li style="animation-delay:'+(reducedMotion?0:idx*60)+'ms"><span class="n">'+(idx+1)+'</span><span>'+s+'</span></li>';
+  }).join("")+"</ul>";
+}
+
+/* 时间轴刻度 */
+(function buildAxis(){
+  var track=$("axis-track");
+  var ticks=[{sec:1,label:"1 秒"},{sec:86400,label:"1 天"},{sec:86400*365.25,label:"1 年"},
+             {sec:86400*365.25*100,label:"100 年"},{sec:UNIVERSE_SEC,label:"宇宙年龄"}];
+  ticks.forEach(function(t){
+    var d=document.createElement("div");
+    d.className="axis-tick";
+    d.style.left=scalePct(t.sec)+"%";
+    d.innerHTML="<span>"+t.label+"</span>";
+    track.appendChild(d);
+  });
+})();
+
+/* ---------- 示例 ---------- */
+var EXAMPLES=["123456","password","qwerty123","woaini520","P@ssw0rd!","Sunshine2024!","iloveyou","1qaz2wsx"];
+var chipsBox=$("example-chips");
+EXAMPLES.forEach(function(ex){
+  var b=document.createElement("button");
+  b.type="button"; b.className="chip"; b.textContent=ex;
+  b.setAttribute("aria-label","填入示例 "+ex);
+  b.addEventListener("click",function(){
+    pwInput.value=ex;
+    pwInput.type="text";
+    setShowState(true);
+    render();
+    pwInput.focus();
+  });
+  chipsBox.appendChild(b);
+});
+
+/* ---------- 显示/隐藏、清空 ---------- */
+function setShowState(shown){
+  $("toggle-show").setAttribute("aria-pressed",shown?"true":"false");
+  $("toggle-show").setAttribute("aria-label",shown?"隐藏密码":"显示密码");
+  $("eye-icon").innerHTML = shown
+    ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>'
+    : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+}
+$("toggle-show").addEventListener("click",function(){
+  var show=pwInput.type==="password";
+  pwInput.type=show?"text":"password";
+  setShowState(show);
+  pwInput.focus();
+});
+$("clear-btn").addEventListener("click",function(){
+  pwInput.value=""; render(); pwInput.focus();
+});
+pwInput.addEventListener("input",render);
+
+/* ============================================================
+   生成器 —— crypto.getRandomValues + 拒绝采样，避免取模偏差
+   ============================================================ */
+function randInt(max){
+  var limit=Math.floor(4294967296/max)*max;
+  var buf=new Uint32Array(1);
+  do{ crypto.getRandomValues(buf); }while(buf[0]>=limit);
+  return buf[0]%max;
+}
+function pick(str){ return str[randInt(str.length)]; }
+
+var POOL_LOWER="abcdefghjkmnpqrstuvwxyz";      /* 去掉 l、o */
+var POOL_UPPER="ABCDEFGHJKMNPQRSTUVWXYZ";      /* 去掉 I、O */
+var POOL_DIGIT="23456789";                     /* 去掉 0、1 */
+var POOL_SYMBOL="!@#$%^&*()-_=+[]{}<>?";
+
+var WORDS=("river mountain ocean forest desert island valley canyon glacier meadow lagoon cliff summit tundra savanna jungle prairie reef dune waterfall volcano "
++"tiger panda otter falcon eagle wolf deer rabbit turtle dolphin whale shark octopus penguin koala zebra giraffe fox owl lynx bison camel "
++"lantern compass telescope bicycle camera guitar piano violin trumpet candle mirror window bridge castle tower garden market library museum theater station "
++"banana mango lemon peach grape melon cherry almond walnut hazel cocoa honey pepper ginger garlic potato tomato carrot pumpkin cinnamon vanilla "
++"amber coral ivory jade ruby pearl opal copper bronze marble crystal velvet linen cotton leather golden scarlet azure violet crimson indigo "
++"journey voyage mystery whisper echo shadow thunder lightning rainbow aurora comet meteor orbit galaxy nebula planet rocket satellite pioneer explorer captain "
++"village harbor meadow2 orchard vineyard meadow3 cottage cabin lodge temple palace fortress lighthouse windmill bakery workshop studio gallery "
++"winter2 summer2 autumn2 spring2 morning evening midnight sunrise sunset twilight starlight moonlight daylight firelight candle2 "
++"falcon2 heron crane stork raven sparrow robin finch wren lark swift martin osprey kestrel merlin harrier "
++"willow maple cedar birch aspen juniper magnolia jasmine lavender rosemary basil mint sage thyme fern moss "
++"quartz granite basalt obsidian pumice slate flint chalk limestone sandstone marble2 copper2 iron steel tin zinc "
++"violin2 cello banjo mandolin harmonica clarinet oboe bassoon trombone tuba harp lyre drum2 flute "
++"compass2 anchor sail rudder mast keel hull deck cabin2 porthole lighthouse2 beacon signal flag banner "
++"meadow4 valley2 canyon2 plateau mesa butte fjord atoll archipelago peninsula strait channel delta estuary"
+).split(/\s+/).map(function(w){return w.replace(/\d+$/,"");});
+WORDS=Array.from(new Set(WORDS));
+
+var genMode="pass", generated="";
+function generate(){
+  var slider=$("gen-len"), symbols=$("gen-symbols").checked, entropy=0;
+  if(genMode==="pass"){
+    var len=parseInt(slider.value,10);
+    var pool=POOL_LOWER+POOL_UPPER+POOL_DIGIT+(symbols?POOL_SYMBOL:"");
+    var pw;
+    do{
+      pw="";
+      for(var i=0;i<len;i++) pw+=pick(pool);
+    }while(!(/[a-z]/.test(pw)&&/[A-Z]/.test(pw)&&/[0-9]/.test(pw)&&(!symbols||/[^A-Za-z0-9]/.test(pw))));
+    generated=pw;
+    entropy=len*Math.log2(pool.length);
+    $("gen-meta").innerHTML="理论熵约 <b>"+Math.round(entropy)+" bit</b>（"+len+" 位 × 字符集 "+pool.length+"）。已避开易混淆字符，存进密码管理器使用。";
+  }else{
+    var count=parseInt(slider.value,10);
+    var words=[];
+    for(var j=0;j<count;j++) words.push(WORDS[randInt(WORDS.length)]);
+    generated=words.join("-");
+    entropy=count*Math.log2(WORDS.length);
+    if(symbols){
+      var num=String(randInt(90)+10), sym=pick("!@#$%&*?");
+      generated+="-"+num+sym;
+      entropy+=Math.log2(90)+Math.log2(7);
+    }
+    $("gen-meta").innerHTML="理论熵约 <b>"+Math.round(entropy)+" bit</b>（"+count+" 个词 × 词表 "+WORDS.length+" 个"+(symbols?" + 数字与符号":"")+"）。好记又难猜，适合做主密码。";
+  }
+  $("gen-out").textContent=generated;
+  resetCopyBtn();
+}
+function setMode(mode){
+  genMode=mode;
+  $("mode-pass").setAttribute("aria-pressed",mode==="pass"?"true":"false");
+  $("mode-phrase").setAttribute("aria-pressed",mode==="phrase"?"true":"false");
+  var slider=$("gen-len");
+  if(mode==="pass"){
+    slider.min=12; slider.max=32; slider.value=16;
+    $("gen-len-label").textContent="密码长度";
+    $("gen-symbols-label").innerHTML="包含符号 <small>（!@#$…）</small>";
+    $("gen-note").textContent="随机密码已避开 l / 1 / O / 0 等易混淆字符。生成完全在本地进行，不会保存。";
+  }else{
+    slider.min=4; slider.max=8; slider.value=6;
+    $("gen-len-label").textContent="词语个数";
+    $("gen-symbols-label").innerHTML="末尾加数字和符号 <small>（如 -42!）</small>";
+    $("gen-note").textContent="口令短语由不相关的英文词组成，词越多越难猜。生成完全在本地进行，不会保存。";
+  }
+  updateSliderLabel();
+  generate();
+}
+function updateSliderLabel(){
+  $("gen-len-out").textContent=$("gen-len").value+(genMode==="pass"?" 位":" 个词");
+}
+$("mode-pass").addEventListener("click",function(){setMode("pass");});
+$("mode-phrase").addEventListener("click",function(){setMode("phrase");});
+$("gen-len").addEventListener("input",function(){updateSliderLabel();generate();});
+$("gen-symbols").addEventListener("change",generate);
+$("gen-btn").addEventListener("click",generate);
+
+var copyTimer=null;
+function resetCopyBtn(){
+  $("copy-btn").classList.remove("copied");
+  $("copy-label").textContent="复制";
+}
+$("copy-btn").addEventListener("click",function(){
+  if(!generated) return;
+  function done(){
+    $("copy-btn").classList.add("copied");
+    $("copy-label").textContent="已复制";
+    clearTimeout(copyTimer); copyTimer=setTimeout(resetCopyBtn,2200);
+  }
+  function fallback(){
+    var ta=document.createElement("textarea");
+    ta.value=generated; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); done(); }
+    catch(e){ $("copy-label").textContent="复制失败，请长按选择"; }
+    document.body.removeChild(ta);
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(generated).then(done,fallback);
+  }else fallback();
+});
+$("use-btn").addEventListener("click",function(){
+  if(!generated) return;
+  pwInput.value=generated;
+  pwInput.type="text"; setShowState(true);
+  render();
+  pwInput.scrollIntoView({behavior:reducedMotion?"auto":"smooth",block:"center"});
+});
+
+/* 初始化 */
+updateSliderLabel();
+generate();
+render();
+</script>
+</body>
+</html>
